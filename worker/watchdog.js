@@ -17,7 +17,7 @@ const SITE = "https://recallbeagle.com";
 const FROM = "alerts@recallbeagle.com";
 const ACCOUNT = "4b6c72b30e550710fc54ff17bee283fa";
 const WEB_ANALYTICS_SITE = "0d61355f8f624e368c84d59b5b70b5c5";
-const ACTIONS = "https://github.com/recallhound/recallhound/actions";
+const ACTIONS = "https://github.com/recallhound/recallbeagle/actions";
 // The refresh starts at 09:17 UTC and is usually done by 10:00. From 12:00 UTC on,
 // the site must have been rebuilt since 08:00 UTC today; before that, since
 // 08:00 UTC yesterday. (The daily email runs at 14:00 UTC.)
