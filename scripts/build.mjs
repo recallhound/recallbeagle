@@ -217,6 +217,16 @@ function rowHtml(r) {
   return recallRow({ path: r.path, title: r.title, sub: r.reasonShort, badge: r.level, source: r.source, date: fmtDate(r.date), cat: primaryCat(r.cats) });
 }
 
+// Help guides, in the order they are listed on /help/, the home page and category pages.
+const GUIDES = [
+  { url: '/help/recalled-product/', title: 'What to do if you own a recalled product', sub: 'Products, medicine, food and cars' },
+  { url: '/help/check-car-recalls/', title: 'How to check your car for recalls', sub: 'Find your VIN and get free repairs', cats: ['cars'] },
+  { url: '/help/recall-classes/', title: 'What recall classes mean', sub: 'FDA Class I, II and III, and CPSC and NHTSA labels', cats: ['food', 'medicine', 'pet-food', 'medical-devices'] },
+];
+const guideRow = (g) => `<li><a class="row" href="${g.url}"><span class="row-t"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></span></a></li>`;
+const guidesFor = (path) => GUIDES.filter((g) => !g.cats || g.cats.some((c) => path === `/${c}/`));
+const guideSection = (guides) => `<section class="sec"><div class="sec-h"><h2>Recall help</h2><a href="/help/">All guides</a></div><ul class="list one">${guides.map(guideRow).join('')}</ul></section>`;
+
 const searchForm = (value = '', autofocus = false) => `<form class="searchbox" action="/search/" method="get" role="search"><label class="sr" for="q">Search recalls</label>${ICONS.search()}<input id="q" name="q" type="search" value="${esc(value)}" placeholder="Type a product, brand or car" autocomplete="off" enterkeyhint="search"${autofocus ? ' autofocus' : ''}><button type="submit">Search</button></form>`;
 
 // ---------------------------------------------------------------- recall detail pages
@@ -265,7 +275,7 @@ function detailPage(r) {
   if (r.source === 'FDA') {
     why.push(`<span class="big">${esc(r.reasonShort || 'Reason not listed')}</span>`);
     if (r.reason && r.reason.length > r.reasonShort.length + 5) why.push(`<p>${esc(r.reason)}</p>`);
-    if (CLASS_NOTE[r.cls]) why.push(`<span class="muted">${esc(CLASS_NOTE[r.cls])}</span>`);
+    if (CLASS_NOTE[r.cls]) why.push(`<span class="muted">${esc(CLASS_NOTE[r.cls])} <a href="/help/recall-classes/">What recall classes mean</a></span>`);
   } else if (r.source === 'NHTSA') {
     why.push(`<span class="big">${esc(r.component)}</span>`);
     if (r.reason) why.push(`<p>${esc(r.reason)}</p>`);
@@ -395,6 +405,35 @@ function prettyName(m) {
 }
 
 // Pre-assign vehicle slugs in a stable order so links match pages.
+// NHTSA spells some makes several ways ("MERCEDES-BENZ", "MERCEDES BENZ"). They share one web address, so
+// use the most common spelling for all of them; otherwise one spelling's pages overwrite the other's.
+{
+  const spellings = new Map(); // slug -> Map(make -> recall count)
+  for (const r of all) {
+    if (r.source !== 'NHTSA' || r.nhtsaType !== 'Vehicle') continue;
+    for (const make of new Set(r.vehicles.map((v) => v.make))) {
+      const s = slugify(make);
+      if (!spellings.has(s)) spellings.set(s, new Map());
+      spellings.get(s).set(make, (spellings.get(s).get(make) || 0) + 1);
+    }
+  }
+  const canon = new Map();
+  for (const m of spellings.values()) {
+    const best = [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+    for (const make of m.keys()) if (make !== best) canon.set(make, best);
+  }
+  for (const r of all) {
+    if (r.source !== 'NHTSA' || r.nhtsaType !== 'Vehicle' || !r.vehicles.some((v) => canon.has(v.make))) continue;
+    const merged = new Map();
+    for (const v of r.vehicles) {
+      const make = canon.get(v.make) || v.make;
+      const k = `${make}|${v.model}`;
+      const prev = merged.get(k);
+      merged.set(k, { ...v, make, years: [...new Set([...(prev?.years || []), ...v.years])].sort((a, b) => a - b) });
+    }
+    r.vehicles = [...merged.values()];
+  }
+}
 const vehicleIndex = new Map(); // make -> Map(model -> Set(record))
 for (const r of all) {
   if (r.source !== 'NHTSA' || r.nhtsaType !== 'Vehicle') continue;
@@ -414,7 +453,7 @@ for (const r of all) write(r.path, detailPage(r), { sitemap: true, lastmod: r.up
 log(`detail pages: ${all.length}`);
 
 // ---------------------------------------------------------------- list pages
-function listPages({ base, records, h1, intro, crumbs = '', canonicalFirst = base, nav = '', active = '', head = '' }) {
+function listPages({ base, records, h1, intro, crumbs = '', canonicalFirst = base, nav = '', active = '', head = '', tail = '' }) {
   const per = cfg.pageSize;
   const pages = Math.max(1, Math.ceil(records.length / per));
   for (let p = 1; p <= pages; p++) {
@@ -428,7 +467,7 @@ function listPages({ base, records, h1, intro, crumbs = '', canonicalFirst = bas
 ${p === 1 ? head : ''}
 <p class="status">${records.length.toLocaleString('en-US')} recalls · page ${p} of ${pages}</p>
 <ul class="list">${rows.join('')}</ul>
-<nav class="pager" aria-label="Pages">${prev ? `<a class="btn btn-ghost" href="${prev}" rel="prev">Newer</a>` : '<span></span>'}${next ? `<a class="btn btn-ghost" href="${next}" rel="next">Older</a>` : ''}</nav>`;
+<nav class="pager" aria-label="Pages">${prev ? `<a class="btn btn-ghost" href="${prev}" rel="prev">Newer</a>` : '<span></span>'}${next ? `<a class="btn btn-ghost" href="${next}" rel="next">Older</a>` : ''}</nav>${p === 1 ? tail : ''}`;
     write(url, page({ title: p === 1 ? h1 : `${h1}, page ${p}`, desc: intro, canonical: url, body: shell(inner, active), nav }), { sitemap: true, lastmod: slice[0]?.updated || TODAY });
   }
 }
@@ -439,7 +478,7 @@ for (const [key, c] of Object.entries(CATS)) {
     listPages({ base: c.listPath, records: recs, h1: 'All car recalls', intro: c.intro, crumbs: `<p class="crumbs"><a href="/cars/">Cars</a></p>`, active: 'cars' });
   } else {
     const chips = `<div class="chips" style="margin-bottom:10px">${Object.entries(CATS).filter(([k]) => k !== key).map(([, cc]) => `<a class="chip" href="${cc.path}">${esc(cc.label)}</a>`).join('')}</div>`;
-    listPages({ base: c.path, records: recs, h1: c.h1, intro: c.intro, active: key, head: chips });
+    listPages({ base: c.path, records: recs, h1: c.h1, intro: c.intro, active: key, head: chips, tail: guideSection(guidesFor(c.path)) });
   }
   c.count = recs.length;
 }
@@ -457,13 +496,19 @@ for (const [key, c] of Object.entries(CATS)) {
   const hub = `<div class="ph"><h1>Car recalls</h1><p>${esc(CATS.cars.intro)} Scan your VIN for the newest list straight from NHTSA.</p></div>
 <a class="sniff" href="/scan/?mode=vin"><span class="sniff-ic">${ICONS.scan('#FF8A2B', 30)}</span><span class="sniff-t"><b>Scan your VIN</b><span>Door jamb or windshield barcode</span></span></a>
 <section class="sec"><div class="sec-h"><h2>Pick a make</h2><a href="/cars/makes/">All ${makes.length} makes</a></div><ul class="grid-links">${top.map((m) => `<li><a href="/cars/${makeSlug(m.make)}/">${esc(prettyName(m.make))}<small>${m.count}</small></a></li>`).join('')}</ul></section>
-<section class="sec"><div class="sec-h"><h2>Fresh scent</h2><a href="/cars/recalls/">All car recalls</a></div><ul class="list">${carRecs.slice(0, 15).map(rowHtml).join('')}</ul></section>`;
+<section class="sec"><div class="sec-h"><h2>Fresh scent</h2><a href="/cars/recalls/">All car recalls</a></div><ul class="list">${carRecs.slice(0, 15).map(rowHtml).join('')}</ul></section>
+${guideSection(guidesFor('/cars/'))}`;
   write('/cars/', page({ title: 'Car recalls by make and model', desc: 'Look up vehicle recalls by make, model and year, or scan your VIN. Data from NHTSA, updated daily.', canonical: '/cars/', body: shell(hub, 'cars') }), { sitemap: true, lastmod: TODAY });
 
   const alpha = [...makes].sort((a, b) => a.make.localeCompare(b.make));
   write('/cars/makes/', page({ title: 'All vehicle makes with recalls', desc: 'Every vehicle make with NHTSA recalls since 2010.', canonical: '/cars/makes/', body: shell(`<p class="crumbs"><a href="/cars/">Cars</a></p><div class="ph"><h1>All makes</h1><p>Vehicle makes with NHTSA recalls since 2010. The number is how many recalls name that make.</p></div><ul class="grid-links">${alpha.map((m) => `<li><a href="/cars/${makeSlug(m.make)}/">${esc(prettyName(m.make))}<small>${m.count}</small></a></li>`).join('')}</ul>`, 'cars') }), { sitemap: true, lastmod: TODAY });
 
+  // A make or model page that lists a single recall only repeats that recall's own page.
+  // Visitors can still use it, but it is marked noindex and left out of the sitemap (hard rule 4: no thin pages).
+  const isThin = (count) => count < 2;
   let modelPages = 0;
+  let thinMakes = 0;
+  let thinModels = 0;
   for (const m of makes) {
     const mk = prettyName(m.make);
     const ms = makeSlug(m.make);
@@ -472,7 +517,8 @@ for (const [key, c] of Object.entries(CATS)) {
     const inner = `<p class="crumbs"><a href="/cars/">Cars</a> › <a href="/cars/makes/">Makes</a></p><div class="ph"><h1>${esc(mk)} recalls</h1><p>${makeRecs.length} NHTSA recall${makeRecs.length === 1 ? '' : 's'} since 2010 name ${esc(mk)} vehicles. Pick a model to see recalls by year.</p></div>
 <ul class="grid-links">${models.map((x) => `<li><a href="/cars/${ms}/${modelSlug(m.make, x.model)}/">${esc(prettyName(x.model))}<small>${x.count}</small></a></li>`).join('')}</ul>
 <section class="sec"><div class="sec-h"><h2>Newest ${esc(mk)} recalls</h2></div><ul class="list">${makeRecs.slice(0, 30).map(rowHtml).join('')}</ul></section>`;
-    write(`/cars/${ms}/`, page({ title: `${mk} recalls`, desc: `${mk} vehicle recalls from NHTSA, by model and year. ${makeRecs.length} recalls since 2010.`, canonical: `/cars/${ms}/`, body: shell(inner, 'cars') }), { sitemap: true, lastmod: makeRecs[0]?.date || TODAY });
+    write(`/cars/${ms}/`, page({ title: `${mk} recalls`, desc: `${mk} vehicle recalls from NHTSA, by model and year. ${makeRecs.length} recalls since 2010.`, canonical: `/cars/${ms}/`, noindex: isThin(makeRecs.length), body: shell(inner, 'cars') }), { sitemap: !isThin(makeRecs.length), lastmod: makeRecs[0]?.date || TODAY });
+    if (isThin(makeRecs.length)) thinMakes++;
 
     for (const x of models) {
       const md = prettyName(x.model);
@@ -495,11 +541,12 @@ for (const [key, c] of Object.entries(CATS)) {
 <a class="btn btn-navy btn-block" href="/scan/?mode=vin">Check my VIN</a>
 ${years.length > 1 ? `<nav class="yearnav" aria-label="Model years">${years.map((y) => `<a href="#y${y}">${y}</a>`).join('')}</nav>` : ''}
 ${sections}${noYear.length ? `<section class="sec"><div class="sec-h"><h2>Model year not listed</h2></div><ul class="list">${noYear.map(rowHtml).join('')}</ul></section>` : ''}`;
-      write(url, page({ title: `${mk} ${md} recalls${span ? ` (${span})` : ''}`, desc: `${x.count} ${mk} ${md} recalls from NHTSA${span ? `, model years ${span}` : ''}. See each recall by year, what's wrong and what to do.`, canonical: url, body: shell(inner, 'cars') }), { sitemap: true, lastmod: [...x.recs.values()].map((v) => v.r.date).sort().pop() || TODAY });
+      write(url, page({ title: `${mk} ${md} recalls${span ? ` (${span})` : ''}`, desc: `${x.count} ${mk} ${md} recalls from NHTSA${span ? `, model years ${span}` : ''}. See each recall by year, what's wrong and what to do.`, canonical: url, noindex: isThin(x.count), body: shell(inner, 'cars') }), { sitemap: !isThin(x.count), lastmod: [...x.recs.values()].map((v) => v.r.date).sort().pop() || TODAY });
       modelPages++;
+      if (isThin(x.count)) thinModels++;
     }
   }
-  log(`makes: ${makes.length}, model pages: ${modelPages}`);
+  log(`makes: ${makes.length}, model pages: ${modelPages}; kept out of search engines (one recall only): ${thinMakes} makes, ${thinModels} models`);
 }
 
 // ---------------------------------------------------------------- home
@@ -518,7 +565,7 @@ ${searchForm()}
   const feed = `<section class="sec"><div class="sec-h"><h2>Fresh scent</h2><span>Updated ${updated}</span></div><ul class="list one">${fresh.map(rowHtml).join('')}</ul></section>`;
   const browse = `<section class="sec"><div class="sec-h"><h2>Browse by kind</h2></div><ul class="tiles">${Object.entries(CATS).map(([k, c]) => `<li><a href="${c.path}"><span class="row-ic">${catIcon(k)}</span><span>${esc(c.label)}<small>${c.count.toLocaleString('en-US')} recalls</small></span></a></li>`).join('')}</ul>
 <a class="vin-card" href="/scan/?mode=vin"><b>Check your car by VIN</b><span>Scan the barcode in the driver's door jamb. The beagle reads the make, model and year and lists NHTSA recalls for them.</span></a></section>`;
-  const body = `${top}<main id="main">${hero}<div class="wrap wide">${chips}<div class="home-cols">${feed}<div>${browse}</div></div>${footer()}</div></main>`;
+  const body = `${top}<main id="main">${hero}<div class="wrap wide">${chips}<div class="home-cols">${feed}<div>${browse}${guideSection(GUIDES)}</div></div>${footer()}</div></main>`;
   write('/', page({ title: 'RecallBeagle: Is it recalled? Scan a barcode or VIN', desc: 'Check if a car, car seat, food, medicine or product has been recalled. Scan a barcode or VIN, or search federal recall lists from the CPSC, FDA and NHTSA, updated daily.', canonical: '/', body, nav: 'home', extraHead: `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'RecallBeagle', url: cfg.origin + '/', potentialAction: { '@type': 'SearchAction', target: `${cfg.origin}/search/?q={query}`, 'query-input': 'required name=query' } })}</script>` }), { sitemap: true, lastmod: TODAY });
 }
 
@@ -601,11 +648,18 @@ staticPage('/about/', 'About RecallBeagle', 'What RecallBeagle is and where its 
 <p>RecallBeagle checks these sources every day. Meat, poultry and egg recalls from USDA are not included yet; see <a href="https://www.fsis.usda.gov/recalls">USDA FSIS</a> for those.</p>
 <h2>What RecallBeagle does and doesn't do</h2>
 <p>RecallBeagle reports what the agency published. It does not rate products or companies. If a search or scan finds no recall, that only means none of these lists matched; it is not a statement that a product is safe. Recall notices often leave out barcodes, so try searching by name, model or lot number too.</p>
-<p>RecallBeagle is not affiliated with, or endorsed by, any government agency. It is supported by ads.</p>
+<h2>Who runs RecallBeagle</h2>
+<p>RecallBeagle is an independent website and part of the <a href="https://protectmyinterests.org/">Protect My Interests</a> network of public-records sites. It is not affiliated with, or endorsed by, any government agency, and no company pays to be listed, left out or described differently.</p>
+<p>${cfg.adsenseClient ? 'It is free to use and supported by ads.' : 'It is free to use. It does not show ads right now, and may in the future to cover its costs.'}</p>
+<h2>How pages are made</h2>
+<p><b>Recall pages</b> are built automatically each day from the agencies' records. Hazards, reasons and instructions are the agency's own words, sometimes shortened to fit a list. If one agency's data can't be loaded, RecallBeagle keeps the last good copy until the next update.</p>
+<p><b><a href="/help/">Help guides</a></b> are written with the help of AI from the agency pages listed at the end of each guide. Any counts in them come from the recall data on this site.</p>
+<h2>Corrections</h2>
+<p>If something here doesn't match the official record, email <a href="mailto:${cfg.contactEmail}">${cfg.contactEmail}</a> with the page link. Mistakes made by RecallBeagle are corrected. To change the recall record itself, <a href="/contact/">contact the agency that issued it</a>.</p>
 <p>Data as of ${fmtDate(TODAY)}: ${all.length.toLocaleString('en-US')} recalls.</p>`);
 
 staticPage('/privacy/', 'Privacy policy', 'How RecallBeagle handles your information.', `
-<p>Last updated ${fmtDate('2026-12-04')}.</p>
+<p>Last updated ${fmtDate('2026-12-23')}.</p>
 <h2>What we collect</h2>
 <p>RecallBeagle does not ask you to create an account. Searches run in your browser against files on our server; we do not store your search terms in a database. Like most websites, our host keeps standard server logs (such as IP address, browser type and pages requested) for security and reliability.</p>
 <h2>The camera</h2>
@@ -613,7 +667,7 @@ staticPage('/privacy/', 'Privacy policy', 'How RecallBeagle handles your informa
 <h2>My stuff</h2>
 <p>Items you save to “My stuff” are stored in your browser's local storage on your device. We never receive them. Saved cars are re-checked by sending the make, model and year to NHTSA.</p>
 <h2>Advertising and cookies</h2>
-<p>RecallBeagle shows ads through Google AdSense. Google and its partners may use cookies or similar technologies to show ads based on your visits to this and other websites. You can learn how Google uses this information at <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a> and turn off personalized ads at <a href="https://adssettings.google.com/">Google Ad Settings</a>. Where the law requires, you will be asked for consent first.</p>
+<p>${cfg.adsenseClient ? 'RecallBeagle shows ads through Google AdSense.' : 'RecallBeagle does not show ads right now. If it does in the future, they will come through Google AdSense.'} When ads are shown, Google and its partners may use cookies or similar technologies to show ads based on your visits to this and other websites. You can learn how Google uses this information at <a href="https://policies.google.com/technologies/partner-sites">policies.google.com/technologies/partner-sites</a> and turn off personalized ads at <a href="https://adssettings.google.com/">Google Ad Settings</a>. Where the law requires, you will be asked for consent first.</p>
 ${cfg.cfAnalyticsToken ? '<h2>Visitor counts</h2>\n<p>RecallBeagle counts visits with Cloudflare Web Analytics, which does not use cookies and does not track you across other websites. It records pages viewed, the referring site, browser type and country.</p>\n' : ''}<h2>Fonts</h2>
 <p>Pages load fonts from Google Fonts, which receives your IP address when the fonts load.</p>
 <h2>Children</h2>
@@ -753,9 +807,7 @@ ${sections}
 
   write('/help/', page({ title: 'Recall help', desc: 'Guides to recall classes, what to do with a recalled product, and checking your car for recalls.', canonical: '/help/', body: shell(`<div class="ph"><h1>Recall help</h1><p>Short guides built from what CPSC, FDA and NHTSA publish.</p></div>
 <ul class="list">
-<li><a class="row" href="/help/recalled-product/"><span class="row-t"><b>What to do if you own a recalled product</b><span>Products, medicine, food and cars</span></span></a></li>
-<li><a class="row" href="/help/check-car-recalls/"><span class="row-t"><b>How to check your car for recalls</b><span>Find your VIN and get free repairs</span></span></a></li>
-<li><a class="row" href="/help/recall-classes/"><span class="row-t"><b>What recall classes mean</b><span>FDA Class I, II and III, and CPSC and NHTSA labels</span></span></a></li>
+${GUIDES.map(guideRow).join('')}
 <li><a class="row" href="/recalls/"><span class="row-t"><b>Recalls by month</b><span>${months[0] ? `${esc(months[0].label)}: ${n(months[0].recs.length)} recalls${months[0].current ? ' so far' : ''}` : 'Monthly roundups'}</span></span></a></li>
 </ul>`) }), { sitemap: true, lastmod: TODAY });
 }
