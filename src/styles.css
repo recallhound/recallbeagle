@@ -80,6 +80,11 @@ main{padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
 .prose{background:#fff;border-radius:16px;padding:20px;margin-top:14px;font-size:15px;line-height:1.6}
 .prose h2{font-size:20px;margin:18px 0 6px}.prose h2:first-child{margin-top:0}
 .prose p{margin:0 0 12px}
+.prose .tbl{overflow-x:auto;margin:0 0 12px}.prose table{border-collapse:collapse;width:100%;font-size:14px}
+.prose th,.prose td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--ground);vertical-align:top}
+.prose td{white-space:nowrap}.prose tbody th{font-weight:600}
+.prose .plain{list-style:none;margin:0 0 12px;padding:0}.prose .plain li{padding:8px 0;border-bottom:1px solid var(--ground)}.prose .plain span{display:block;font-size:13px;color:var(--ink2)}
+.prose details{margin:0 0 8px}.prose summary{cursor:pointer;font-weight:600;padding:8px 0}
 .grid-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;list-style:none;padding:0;margin:0}
 .grid-links a{display:flex;justify-content:space-between;gap:8px;background:#fff;border-radius:12px;padding:12px;text-decoration:none;font-weight:600;font-size:14px;min-height:48px;align-items:center}
 .grid-links a:hover{box-shadow:0 0 0 2px var(--navy) inset}

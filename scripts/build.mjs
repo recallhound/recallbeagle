@@ -221,8 +221,13 @@ function rowHtml(r) {
 const GUIDES = [
   { url: '/help/recalled-product/', title: 'What to do if you own a recalled product', sub: 'Products, medicine, food and cars' },
   { url: '/help/check-car-recalls/', title: 'How to check your car for recalls', sub: 'Find your VIN and get free repairs', cats: ['cars'] },
+  { url: '/help/used-car-recalls/', title: 'Check a used car for recalls before you buy', sub: 'What to look up, and what to ask the seller', cats: ['cars'] },
+  { url: '/help/do-not-drive/', title: 'Do Not Drive and Park Outside recalls', sub: 'What the warnings mean, and every recall that has one', cats: ['cars'] },
   { url: '/help/recall-classes/', title: 'What recall classes mean', sub: 'FDA Class I, II and III, and CPSC and NHTSA labels', cats: ['food', 'medicine', 'pet-food', 'medical-devices'] },
+  { url: '/help/recall-repair-delays/', title: "When a car recall can't be fixed yet", sub: 'Interim letters, the 60-day rule and getting money back', cats: ['cars'] },
+  { url: '/help/most-recalled-car-parts/', title: 'Which car parts are recalled most', sub: 'Counts from every NHTSA vehicle recall since 2010', cats: ['cars'] },
 ];
+const HOME_GUIDES = GUIDES.slice(0, 5);
 const guideRow = (g) => `<li><a class="row" href="${g.url}"><span class="row-t"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></span></a></li>`;
 const guidesFor = (path) => GUIDES.filter((g) => !g.cats || g.cats.some((c) => path === `/${c}/`));
 const guideSection = (guides) => `<section class="sec"><div class="sec-h"><h2>Recall help</h2><a href="/help/">All guides</a></div><ul class="list one">${guides.map(guideRow).join('')}</ul></section>`;
@@ -344,7 +349,7 @@ function detailPage(r) {
 <div class="cards">
 ${r.flags?.length ? `<div class="flag" role="note">${esc(r.flags.join(' '))}</div>` : ''}
 <section class="card" aria-labelledby="why"><h2 class="lbl" id="why">Why it was pulled</h2>${why.join('')}</section>
-<section class="card card-dark" aria-labelledby="todo"><h2 class="lbl" id="todo">What to do</h2>${todo}<a href="${r.source === 'NHTSA' ? '/help/check-car-recalls/' : '/help/recalled-product/'}" style="font-size:13px">${r.source === 'NHTSA' ? 'How to check your car and get free repairs' : 'More on what to do with a recalled product'}</a></section>
+<section class="card card-dark" aria-labelledby="todo"><h2 class="lbl" id="todo">What to do</h2>${todo}<a href="${r.source === 'NHTSA' ? '/help/check-car-recalls/' : '/help/recalled-product/'}" style="font-size:13px">${r.source === 'NHTSA' ? 'How to check your car and get free repairs' : 'More on what to do with a recalled product'}</a>${r.source === 'NHTSA' && r.flags?.length ? '<br><a href="/help/do-not-drive/" style="font-size:13px">What Do Not Drive and Park Outside mean</a>' : ''}</section>
 ${adSlot(cfg.adSlotDetail)}
 ${factRows(facts)}
 ${productsCard}
@@ -565,7 +570,7 @@ ${searchForm()}
   const feed = `<section class="sec"><div class="sec-h"><h2>Fresh scent</h2><span>Updated ${updated}</span></div><ul class="list one">${fresh.map(rowHtml).join('')}</ul></section>`;
   const browse = `<section class="sec"><div class="sec-h"><h2>Browse by kind</h2></div><ul class="tiles">${Object.entries(CATS).map(([k, c]) => `<li><a href="${c.path}"><span class="row-ic">${catIcon(k)}</span><span>${esc(c.label)}<small>${c.count.toLocaleString('en-US')} recalls</small></span></a></li>`).join('')}</ul>
 <a class="vin-card" href="/scan/?mode=vin"><b>Check your car by VIN</b><span>Scan the barcode in the driver's door jamb. The beagle reads the make, model and year and lists NHTSA recalls for them.</span></a></section>`;
-  const body = `${top}<main id="main">${hero}<div class="wrap wide">${chips}<div class="home-cols">${feed}<div>${browse}${guideSection(GUIDES)}</div></div>${footer()}</div></main>`;
+  const body = `${top}<main id="main">${hero}<div class="wrap wide">${chips}<div class="home-cols">${feed}<div>${browse}${guideSection(HOME_GUIDES)}</div></div>${footer()}</div></main>`;
   write('/', page({ title: 'RecallBeagle: Is it recalled? Scan a barcode or VIN', desc: 'Check if a car, car seat, food, medicine or product has been recalled. Scan a barcode or VIN, or search federal recall lists from the CPSC, FDA and NHTSA, updated daily.', canonical: '/', body, nav: 'home', extraHead: `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'RecallBeagle', url: cfg.origin + '/', potentialAction: { '@type': 'SearchAction', target: `${cfg.origin}/search/?q={query}`, 'query-input': 'required name=query' } })}</script>` }), { sitemap: true, lastmod: TODAY });
 }
 
@@ -651,7 +656,7 @@ staticPage('/about/', 'About RecallBeagle', 'What RecallBeagle is and where its 
 <h2>Who runs RecallBeagle</h2>
 <p>RecallBeagle is an independent website and part of the <a href="https://protectmyinterests.org/">Protect My Interests</a> network of public-records sites. It is not affiliated with, or endorsed by, any government agency, and no company pays to be listed, left out or described differently.</p>
 <p>${cfg.adsenseClient ? 'It is free to use and supported by ads.' : 'It is free to use. It does not show ads right now, and may in the future to cover its costs.'}</p>
-<h2>How pages are made</h2>
+<h2 id="how">How pages are made</h2>
 <p><b>Recall pages</b> are built automatically each day from the agencies' records. Hazards, reasons and instructions are the agency's own words, sometimes shortened to fit a list. If one agency's data can't be loaded, RecallBeagle keeps the last good copy until the next update.</p>
 <p><b><a href="/help/">Help guides</a></b> are written with the help of AI from the agency pages listed at the end of each guide. Any counts in them come from the recall data on this site.</p>
 <h2>Corrections</h2>
@@ -709,7 +714,7 @@ staticPage('/contact/', 'Contact', 'How to reach RecallBeagle.', `
     nhtsa: 'https://www.nhtsa.gov/recalls',
   };
   const n = (x) => x.toLocaleString('en-US');
-  const sources = (links) => `<h2>Sources</h2><p>${links.map(([t, u]) => `<a href="${u}" rel="noopener">${esc(t)}</a>`).join('<br>')}</p><p class="muted">RecallBeagle is not affiliated with these agencies. Their pages are the final word.</p>`;
+  const sources = (links) => `<h2>Sources</h2><p class="muted"><a href="/about/#how">Written with the help of AI</a> from the pages below.</p><p>${links.map(([t, u]) => `<a href="${u}" rel="noopener">${esc(t)}</a>`).join('<br>')}</p><p class="muted">RecallBeagle is not affiliated with these agencies. Their pages are the final word.</p>`;
   const helpPage = (url, title, desc, html) =>
     write(url, page({ title, desc, canonical: url, body: shell(`<p class="crumbs"><a href="/help/">Help</a></p><div class="ph"><h1>${esc(title)}</h1></div><div class="prose">${html}</div>`) }), { sitemap: true, lastmod: TODAY });
 
@@ -771,6 +776,130 @@ ${sources([['CPSC: Recalls', SRC.cpsc], ['SaferProducts.gov: Report an unsafe pr
 <p>NHTSA suggests registering your vehicle, tires, car seats and equipment, and checking for recalls twice a year. Its free SaferCar app and email alerts can notify you about new recalls. Car seats, tires and other equipment can be searched on <a href="${SRC.nhtsa}" rel="noopener">NHTSA's recall page</a>.</p>
 ${sources([['NHTSA: Check for recalls', SRC.nhtsa]])}`);
 
+  // ---- Car guides. Law and rule facts were read on 2026-12-23 at the pages in LAW; counts come from this build.
+  const LAW = {
+    remedy: ['49 U.S.C. 30120: Remedies for defects and noncompliance (Cornell LII)', 'https://www.law.cornell.edu/uscode/text/49/30120'],
+    notice: ['49 CFR 577.5: What a recall notice must say (Cornell LII)', 'https://www.law.cornell.edu/cfr/text/49/577.5'],
+    timing: ['49 CFR 577.7: Time and manner of recall notices (Cornell LII)', 'https://www.law.cornell.edu/cfr/text/49/577.7'],
+    refund: ['49 CFR 573.13: Reimbursement for repairs before a recall (Cornell LII)', 'https://www.law.cornell.edu/cfr/text/49/573.13'],
+    ftc: ['FTC: Buying a used car from a dealer', 'https://consumer.ftc.gov/articles/buying-used-car-dealer'],
+  };
+  const HOTLINE = '<a href="tel:18883274236">1-888-327-4236</a> (TTY 1-800-424-9153)';
+  const pct = (a, b) => `${b ? Math.round((100 * a) / b) : 0}%`;
+  const veh = nh.filter((r) => r.nhtsaType === 'Vehicle' && r.date && r.date <= TODAY);
+  const yearAgo = `${Number(TODAY.slice(0, 4)) - 1}${TODAY.slice(4)}`;
+  const recent = veh.filter((r) => r.date > yearAgo);
+  const table = (heads, rows) => `<div class="tbl"><table><thead><tr>${heads.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((c) => `<tr>${c.map((v, i) => (i ? `<td>${v}</td>` : `<th scope="row">${v}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const recallLinks = (rs) => `<ul class="plain">${rs.map((r) => `<li><a href="${r.path}">${esc(r.title)}</a><span>${esc(r.component)} · ${fmtDate(r.date)}</span></li>`).join('')}</ul>`;
+
+  {
+    const flagged = (t) => nh.filter((r) => r.date <= TODAY && r.flags?.some((f) => f.includes(t))).sort((a, b) => b.date.localeCompare(a.date));
+    const stop = flagged('Do Not Drive');
+    const outside = flagged('Park Outside');
+    const byYear = (rs) => {
+      const years = [...new Set(rs.map((r) => r.date.slice(0, 4)))];
+      return years.map((y, i) => { const g = rs.filter((r) => r.date.startsWith(y)); return `<details${i ? '' : ' open'}><summary>${y}: ${n(g.length)} recall${g.length === 1 ? '' : 's'}</summary>${recallLinks(g)}</details>`; }).join('');
+    };
+    helpPage('/help/do-not-drive/', 'Do Not Drive and Park Outside recalls', `What the two strongest vehicle recall warnings mean, what to do, and all ${n(new Set([...stop, ...outside]).size)} recalls since 2010 that carry one.`, `
+<p>Most vehicle recalls let you keep driving until the repair. A small number come with a stronger warning. NHTSA's recall data marks these as <b>Do Not Drive</b> or <b>Park Outside</b>, and RecallBeagle shows the label at the top of the recall page.</p>
+<h2>What each warning means</h2>
+<p><b>Do Not Drive.</b> Owners are told to stop driving the vehicle until it has been repaired.</p>
+<p><b>Park Outside.</b> Owners are told to park outside, and usually away from buildings and other vehicles, until the vehicle has been repaired. The reason is almost always fire: ${n(outside.filter((r) => /fire/i.test(r.consequence || '')).length)} of the ${n(outside.length)} Park Outside recalls on RecallBeagle list fire as a possible consequence.</p>
+<h2>What to do</h2>
+<p><b>1. Check that your vehicle is included.</b> A recall may cover only some vehicles of a model year. <a href="/scan/?mode=vin">Scan your VIN</a> to see recalls for your make, model and year, then use the <a href="${SRC.nhtsa}" rel="noopener">NHTSA VIN lookup</a> to see whether your own vehicle still needs the repair.</p>
+<p><b>2. Read "What to do" on the recall page.</b> It is the instruction in NHTSA's record, with the manufacturer's phone number when one is listed.</p>
+<p><b>3. Call the manufacturer or a dealer before you move a Do Not Drive vehicle.</b> Ask whether they will tow it or repair it where it is, and whether they provide a loaner. A few recall records mention towing or a loaner, but most don't.</p>
+<p><b>4. If the repair isn't ready,</b> see <a href="/help/recall-repair-delays/">when a car recall can't be fixed yet</a>.</p>
+<h2>How common they are</h2>
+<p>Of the ${n(nh.length)} NHTSA recalls on RecallBeagle, which go back to 2010, ${n(stop.length)} are marked Do Not Drive and ${n(outside.length)} Park Outside. Together that is about ${((100 * new Set([...stop, ...outside]).size) / nh.length).toFixed(1)}% of them.</p>
+<h2>Every Do Not Drive recall</h2>
+${byYear(stop)}
+<h2>Every Park Outside recall</h2>
+${byYear(outside)}
+<p class="muted">Listed by the date the recall was filed. A recall stays on this list after vehicles are repaired.</p>
+${sources([['NHTSA: Check for recalls', SRC.nhtsa], ['NHTSA: Recall data file, 2010 to now (large download)', 'https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip']])}`);
+  }
+
+  {
+    const cut = Number(TODAY.slice(0, 4)) - 5;
+    const older = recent.filter((r) => r.vehicles.some((v) => v.years.some((y) => y <= cut))).length;
+    helpPage('/help/used-car-recalls/', 'Check a used car for recalls before you buy', 'How to look up open recalls on a used car, what to ask the seller, and what to do after you buy.', `
+<p>A recall doesn't expire when a car is sold. If an earlier owner never had the repair done, it is still waiting for the next one. Older cars get new recalls too: of ${n(recent.length)} vehicle recalls filed in the past 12 months, ${n(older)} (${pct(older, recent.length)}) include a model from ${cut} or earlier.</p>
+<h2>Before you pay</h2>
+<p><b>1. Get the VIN.</b> It is the 17-character number on the lower left of the windshield. Check that it matches the title and any paperwork.</p>
+<p><b>2. Look up that exact car.</b> Enter the VIN on the <a href="${SRC.nhtsa}" rel="noopener">NHTSA VIN lookup</a>, which shows recalls that have not been repaired on that vehicle. It has some gaps, such as very new recalls; <a href="/help/check-car-recalls/">see what it leaves out</a>.</p>
+<p><b>3. Read the model's recall history.</b> <a href="/scan/?mode=vin">Scan the VIN here</a> or <a href="/cars/">find the make and model</a>. This lists every recall for that model and year, repaired or not, so you know what to ask about.</p>
+<p><b>4. Ask for proof of repairs.</b> For each recall on the list, ask the seller for the dealer's repair record. A dealer for that brand may be able to confirm it from the VIN.</p>
+<p><b>5. Have the car inspected.</b> The FTC recommends an independent inspection by a mechanic, and says a vehicle history report is not a substitute for one.</p>
+<h2>Buying from a dealer</h2>
+<p>The FTC says dealers must display a Buyers Guide on every used car they offer. It tells buyers to get a vehicle history report and to check for recalls, so don't assume that has been done for you.</p>
+<p>Federal law says a dealer who has been told about a recall on a <b>new</b> vehicle must have it fixed before delivering the vehicle. That rule is written for new vehicles, which is one more reason to check a used one yourself. State laws vary.</p>
+<h2>If you find an open recall</h2>
+<p>You can ask the seller to have it repaired before the sale. Under federal law the manufacturer must fix it at no charge, unless the vehicle was first sold more than 15 years before the recall notice. For tires the limit is 5 years.</p>
+<p>If the recall is marked <a href="/help/do-not-drive/">Do Not Drive or Park Outside</a>, follow that warning, including on the way home. If parts aren't ready, see <a href="/help/recall-repair-delays/">when a car recall can't be fixed yet</a>.</p>
+<h2>After you buy</h2>
+<p>Recall notices go by mail to the registered owner. Register the car promptly, and tell the manufacturer you are the new owner so letters don't go to the old address. You can also save the car in <a href="/my-stuff/">My stuff</a> and check it again whenever you like.</p>
+${sources([['NHTSA: Check for recalls', SRC.nhtsa], LAW.ftc, LAW.remedy, LAW.timing])}`);
+  }
+
+  {
+    const waiting = /interim (?:notice|notification|letter|owner)|under development|not yet available/i;
+    const wait = recent.filter((r) => waiting.test(r.whatToDo || ''));
+    helpPage('/help/recall-repair-delays/', "When a car recall can't be fixed yet", 'What an interim recall letter means, how the 60-day repair rule works, and how to get money back for an earlier repair.', `
+<p>Manufacturers sometimes announce a recall before the parts or the repair are ready. You may get a letter that describes the problem but offers no fix yet. Of ${n(recent.length)} vehicle recalls filed in the past 12 months, ${n(wait.length)} (${pct(wait.length, recent.length)}) mention an interim letter or a repair that wasn't ready.</p>
+<h2>Why you got a letter with no repair</h2>
+<p>Federal rules give manufacturers 60 days after they report a defect to NHTSA to mail notices to owners. If the repair isn't available by then, they send the first notice anyway and must send a second one within a reasonable time once it is.</p>
+<h2>What to do while you wait</h2>
+<p><b>1. Follow any warning in the letter.</b> Some recalls say not to drive the vehicle, or to <a href="/help/do-not-drive/">park it outside</a>.</p>
+<p><b>2. Call the manufacturer.</b> The number is in the letter and on the recall page under "What to do". Ask when parts are expected, whether there is a temporary fix, and whether they offer a loaner or rental. Not every recall includes one.</p>
+<p><b>3. Ask the dealer to contact you when parts arrive,</b> and ask whether another dealer for the same brand could do it sooner.</p>
+<p><b>4. Keep a record.</b> Write down when you called, when you brought the vehicle in, and what you were told.</p>
+<h2>The 60-day rule</h2>
+<p>By law, the manufacturer must fix the problem within a reasonable time after you bring the vehicle in. If it isn't adequately repaired within 60 days, the law treats that as evidence that the time was not reasonable. The manufacturer must then replace the vehicle with the same or a similar one, or refund the purchase price minus depreciation.</p>
+<p>The clock does not start until the repair date given in the recall notice, so bringing the car in before then doesn't count. NHTSA can also extend the 60 days.</p>
+<h2>If a dealer or manufacturer won't fix it</h2>
+<p>You can complain to NHTSA. Recall letters must tell you how: call the Vehicle Safety Hotline at ${HOTLINE}, or write to the Administrator, National Highway Traffic Safety Administration, 1200 New Jersey Ave. SE, Washington, DC 20590. You can also <a href="https://www.nhtsa.gov/report-a-safety-problem" rel="noopener">report it online</a>.</p>
+<h2>Already paid for the repair?</h2>
+<p>You may be able to get your money back. Manufacturers must have a plan to reimburse owners who paid to fix the same problem shortly before the recall. For many recalls that covers repairs from one year before the manufacturer's report until at least 10 days after the last owner letters were mailed.</p>
+<p>Send the manufacturer:</p>
+<p>· your name and mailing address<br>· the make, model, model year and VIN<br>· the recall number<br>· proof that you owned the vehicle when it was repaired<br>· a receipt showing what was repaired and what you paid</p>
+<p>The manufacturer has 60 days to respond and must explain a denial in writing. Repairs that were covered by a warranty, and older vehicles, may not qualify. NHTSA does not settle these disputes.</p>
+<p class="muted">This is general information about federal rules, not legal advice.</p>
+<h2>Newest recalls waiting for a repair</h2>
+<p>These records mention an interim letter or a repair that wasn't ready. Some may have been updated since, so check the official record.</p>
+${recallLinks(wait.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10))}
+${sources([LAW.remedy, LAW.notice, LAW.timing, LAW.refund, ['NHTSA: Check for recalls', SRC.nhtsa]])}`);
+  }
+
+  {
+    const MERGE = { Engine: 'Engine and cooling', 'Engine and engine cooling': 'Engine and cooling', 'Back over prevention': 'Backup cameras and sensors', 'Service brakes': 'Brakes (not parking brake)', Equipment: 'Equipment and labels', 'Equipment adaptive/mobility': 'Wheelchair lifts and mobility equipment' };
+    const part = (r) => { const p = r.component.split(/[,:]/)[0].trim(); return MERGE[p] || p; };
+    const count = (rs) => rs.reduce((m, r) => m.set(part(r), (m.get(part(r)) || 0) + 1), new Map());
+    const allC = count(veh);
+    const recC = count(recent);
+    const stopV = veh.filter((r) => r.flags?.some((f) => f.includes('Do Not Drive')));
+    const stopC = [...count(stopV).entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const top = [...allC.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+    const y1 = String(Number(TODAY.slice(0, 4)) - 1);
+    const y0 = String(Number(y1) - 10);
+    const soft = (y) => { const rs = veh.filter((r) => r.date.startsWith(y)); return pct(rs.filter((r) => /software/i.test(r.whatToDo || '')).length, rs.length); };
+    helpPage('/help/most-recalled-car-parts/', 'Which car parts are recalled most', `The parts named first most often in ${n(veh.length)} NHTSA vehicle recalls since 2010, with counts for the past 12 months.`, `
+<p>RecallBeagle counted the first part named in each of the ${n(veh.length)} vehicle recalls NHTSA has listed since 2010. When a recall names several parts, only the first is counted. "Vehicle" here includes cars, trucks, motorcycles, buses, motorhomes and trailers.</p>
+<h2>The most recalled parts</h2>
+${table(['Part', 'Since 2010', 'Share', 'Past 12 months'], top.map(([p, c]) => [esc(p), n(c), pct(c, veh.length), n(recC.get(p) || 0)]))}
+<p>"Equipment and labels" is a broad NHTSA group. It includes missing or wrong labels, and appliances and fittings in motorhomes and trailers.</p>
+<h2>Parts behind Do Not Drive warnings</h2>
+<p>The parts recalled most often are not always the ones with the strongest warnings. Among the ${n(stopV.length)} vehicle recalls marked <a href="/help/do-not-drive/">Do Not Drive</a>, these come up most:</p>
+${table(['Part', 'Do Not Drive recalls', 'Share'], stopC.map(([p, c]) => [esc(p), n(c), pct(c, stopV.length)]))}
+<h2>More fixes now involve software</h2>
+<p>In ${y0}, ${soft(y0)} of vehicle recalls mentioned software in the repair instructions. In ${y1}, ${soft(y1)} did. Some of these updates still need a dealer visit; the recall page says how the repair is done.</p>
+<h2>What these numbers don't show</h2>
+<p>· They count recalls, not vehicles. One recall can cover eight vehicles or several million.<br>· A high count doesn't mean a part fails often. It can also reflect how many different vehicles use it, or how closely it is regulated.<br>· They say nothing about any one make or model.</p>
+<p>To see what has been recalled on your own vehicle, <a href="/help/check-car-recalls/">check your car for recalls</a>.</p>
+${sources([['NHTSA: Check for recalls', SRC.nhtsa], ['NHTSA: Recall data file, 2010 to now (large download)', 'https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip']])}
+<p class="muted">Counted by RecallBeagle from NHTSA's public recall data as of ${fmtDate(TODAY)}.</p>`);
+  }
+
   // Monthly roundups: one page per calendar month that has recalls, last 12 months.
   const [ty, tm] = TODAY.split('-').map(Number);
   const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -805,7 +934,7 @@ ${sections}
   }
   write('/recalls/', page({ title: 'Recalls by month', desc: 'U.S. recalls from CPSC, FDA and NHTSA grouped by the month they started.', canonical: '/recalls/', body: shell(`<p class="crumbs"><a href="/help/">Help</a></p><div class="ph"><h1>Recalls by month</h1><p>Every recall on RecallBeagle that started in the past 12 months, grouped by month.</p></div><ul class="grid-links">${months.map((m) => `<li><a href="/recalls/${m.key}/">${esc(m.label)}<small>${n(m.recs.length)}</small></a></li>`).join('')}</ul>`) }), { sitemap: true, lastmod: TODAY });
 
-  write('/help/', page({ title: 'Recall help', desc: 'Guides to recall classes, what to do with a recalled product, and checking your car for recalls.', canonical: '/help/', body: shell(`<div class="ph"><h1>Recall help</h1><p>Short guides built from what CPSC, FDA and NHTSA publish.</p></div>
+  write('/help/', page({ title: 'Recall help', desc: 'Guides to checking for recalls, what recall warnings mean, and what to do if something you own is recalled.', canonical: '/help/', body: shell(`<div class="ph"><h1>Recall help</h1><p>Short guides built from what CPSC, FDA and NHTSA publish.</p></div>
 <ul class="list">
 ${GUIDES.map(guideRow).join('')}
 <li><a class="row" href="/recalls/"><span class="row-t"><b>Recalls by month</b><span>${months[0] ? `${esc(months[0].label)}: ${n(months[0].recs.length)} recalls${months[0].current ? ' so far' : ''}` : 'Monthly roundups'}</span></span></a></li>
@@ -893,9 +1022,7 @@ RecallBeagle reports what the agency published and adds no ratings or verdicts. 
 ${Object.values(CATS).map((c) => `- [${c.label}](${cfg.origin}${c.path})`).join('\n')}
 
 ## Guides
-- [What to do if you own a recalled product](${cfg.origin}/help/recalled-product/)
-- [How to check your car for recalls](${cfg.origin}/help/check-car-recalls/)
-- [What recall classes mean](${cfg.origin}/help/recall-classes/)
+${GUIDES.map((g) => `- [${g.title}](${cfg.origin}${g.url})`).join('\n')}
 - [Recalls by month](${cfg.origin}/recalls/)
 
 ## About the data
