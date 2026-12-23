@@ -224,10 +224,13 @@ const GUIDES = [
   { url: '/help/used-car-recalls/', title: 'Check a used car for recalls before you buy', sub: 'What to look up, and what to ask the seller', cats: ['cars'] },
   { url: '/help/do-not-drive/', title: 'Do Not Drive and Park Outside recalls', sub: 'What the warnings mean, and every recall that has one', cats: ['cars'] },
   { url: '/help/recall-classes/', title: 'What recall classes mean', sub: 'FDA Class I, II and III, and CPSC and NHTSA labels', cats: ['food', 'medicine', 'pet-food', 'medical-devices'] },
+  { url: '/help/undeclared-allergens/', title: 'Undeclared allergens in food recalls', sub: 'Which allergens come up most, and what to do', cats: ['food'] },
+  { url: '/help/food-lot-codes/', title: 'How to match a food package to a recall', sub: 'Lot codes, dates and barcodes', cats: ['food'] },
+  { url: '/help/listeria-salmonella-e-coli/', title: 'Listeria, salmonella and E. coli recalls', sub: 'What to do with the food, and symptoms to know', cats: ['food'] },
   { url: '/help/recall-repair-delays/', title: "When a car recall can't be fixed yet", sub: 'Interim letters, the 60-day rule and getting money back', cats: ['cars'] },
   { url: '/help/most-recalled-car-parts/', title: 'Which car parts are recalled most', sub: 'Counts from every NHTSA vehicle recall since 2010', cats: ['cars'] },
 ];
-const HOME_GUIDES = GUIDES.slice(0, 5);
+const HOME_GUIDES = ['recalled-product', 'check-car-recalls', 'do-not-drive', 'undeclared-allergens', 'food-lot-codes'].map((k) => GUIDES.find((g) => g.url === `/help/${k}/`));
 const guideRow = (g) => `<li><a class="row" href="${g.url}"><span class="row-t"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></span></a></li>`;
 const guidesFor = (path) => GUIDES.filter((g) => !g.cats || g.cats.some((c) => path === `/${c}/`));
 const guideSection = (guides) => `<section class="sec"><div class="sec-h"><h2>Recall help</h2><a href="/help/">All guides</a></div><ul class="list one">${guides.map(guideRow).join('')}</ul></section>`;
@@ -898,6 +901,127 @@ ${table(['Part', 'Do Not Drive recalls', 'Share'], stopC.map(([p, c]) => [esc(p)
 <p>To see what has been recalled on your own vehicle, <a href="/help/check-car-recalls/">check your car for recalls</a>.</p>
 ${sources([['NHTSA: Check for recalls', SRC.nhtsa], ['NHTSA: Recall data file, 2010 to now (large download)', 'https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL_POST_2010.zip']])}
 <p class="muted">Counted by RecallBeagle from NHTSA's public recall data as of ${fmtDate(TODAY)}.</p>`);
+  }
+
+  // ---- Food guides. Agency facts were read on 2026-12-23 at the pages in FOOD_SRC; counts come from this build.
+  {
+    const FOOD_SRC = {
+      allergy: ['FDA: Food allergies', 'https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/food-allergies'],
+      recalls: ['FDA: Food recalls, what you need to know', 'https://www.fda.gov/food/buy-store-serve-safe-food/food-recalls-what-you-need-know'],
+      dates: ['FDA: How to cut food waste and maintain food safety', 'https://www.fda.gov/food/consumers/how-cut-food-waste-and-maintain-food-safety'],
+      cans: ['21 CFR 113.60: Codes on canned low-acid foods (Cornell LII)', 'https://www.law.cornell.edu/cfr/text/21/113.60'],
+      listeria: ['CDC: Listeria symptoms', 'https://www.cdc.gov/listeria/signs-symptoms/index.html'],
+      listeriaRisk: ['CDC: Preventing Listeria infection', 'https://www.cdc.gov/listeria/prevention/index.html'],
+      salmonella: ['CDC: Salmonella symptoms', 'https://www.cdc.gov/salmonella/signs-symptoms/index.html'],
+      salmonellaRisk: ['CDC: About Salmonella infection', 'https://www.cdc.gov/salmonella/about/index.html'],
+      ecoli: ['CDC: E. coli symptoms', 'https://www.cdc.gov/ecoli/signs-symptoms/index.html'],
+      ecoliRisk: ['CDC: E. coli risk factors', 'https://www.cdc.gov/ecoli/risk-factors/index.html'],
+      data: ['openFDA: Food enforcement reports', 'https://open.fda.gov/apis/food/enforcement/'],
+    };
+    const FSIS = '<a href="https://www.fsis.usda.gov/recalls" rel="noopener">USDA FSIS</a>';
+    const food = fda.filter((r) => r.cats.includes('food') && r.date && r.date <= TODAY).sort((a, b) => b.date.localeCompare(a.date));
+    const since = food.filter((r) => r.date >= '2012-01-01');
+    const lastYear = since.filter((r) => r.date > yearAgo);
+    const readable = (r) => /^[A-Za-z]{2}[A-Za-z' ]/.test(r.title); // some FDA records start with an item number
+    const foodLinks = (rs) => `<ul class="plain">${rs.map((r) => `<li><a href="${r.path}">${esc(r.title)}</a><span>${esc(r.reasonShort)} · ${fmtDate(r.date)}</span></li>`).join('')}</ul>`;
+    const scope = `<p class="muted">Counts cover FDA food recalls since 2012. They don't include most meat, poultry and egg products, which ${FSIS} handles.</p>`;
+
+    // Product names that contain an allergen word would otherwise count as that allergen.
+    const reason = (r) => (r.reason || '').replace(/milk chocolate|soy sauce|malted milk balls/gi, '');
+    const UNDECLARED = /undeclared|allergen|not declared|(?:does|do|did) not (?:declare|list)|fail(?:s|ed|ure)? to (?:declare|list)|not listed/i;
+    const ALLERGENS = { Milk: /\bmilk\b|\bwhey\b|casein|\bdairy\b/i, Soy: /\bsoy/i, Wheat: /\bwheat\b/i, 'Tree nuts': /tree ?nut|almond|cashew|walnut|pecan|pistachio|hazelnut|macadamia|pine nut|brazil nut/i, Eggs: /\beggs?\b/i, Peanuts: /peanut/i, Fish: /\bfish\b|anchov/i, Sesame: /sesame|tahini/i, 'Crustacean shellfish': /shellfish|crustacean|\bshrimp|\bcrab\b|lobster/i };
+    const named = (r) => (UNDECLARED.test(reason(r)) ? Object.keys(ALLERGENS).filter((k) => ALLERGENS[k].test(reason(r))) : []);
+    const al = since.filter((r) => named(r).length);
+    const alYear = al.filter((r) => r.date > yearAgo);
+    const has = (rs, k) => rs.filter((r) => named(r).includes(k)).length;
+    const sesame = al.filter((r) => named(r).includes('Sesame'));
+    const sesameBefore = sesame.filter((r) => r.date < '2023-01-01').length;
+    helpPage('/help/undeclared-allergens/', 'Undeclared allergens in food recalls', 'What an undeclared allergen recall means, which allergens are named most often, and what to do if you have the food.', `
+<p>An undeclared allergen is one that is in the food, or may be, but isn't properly listed on the label. Of ${n(lastYear.length)} FDA food recalls from the past 12 months on RecallBeagle, ${n(alYear.length)} (${pct(alYear.length, lastYear.length)}) name a major allergen this way.</p>
+<h2>What to do if you have the food</h2>
+<p><b>1. Check who in your home it affects.</b> The recall names the allergen. If anyone is allergic to it, keep the food away from them.</p>
+<p><b>2. Match the package.</b> Compare the lot code, date and barcode with the recall. <a href="/help/food-lot-codes/">Here is how</a>.</p>
+<p><b>3. Follow the recall notice.</b> The FDA says recalled food can often be returned to the store for a full refund. Don't give it away or donate it.</p>
+<p><b>4. If someone has a reaction,</b> the FDA says to stop eating the food right away, consider whether emergency medicine such as epinephrine is needed, and get medical care. In an emergency, call 911. Symptoms usually start within minutes to a few hours.</p>
+<h2>The nine major allergens</h2>
+<p>Federal law names milk, eggs, fish, crustacean shellfish, tree nuts, peanuts, wheat, soybeans and sesame. Labels must show them in one of two ways: in the ingredient list, such as "whey (milk)", or in a "Contains" statement next to it. For tree nuts, fish and shellfish, the label must name the type.</p>
+<p>"May contain" warnings are voluntary, so a label without one doesn't tell you that cross-contact is impossible.</p>
+<h2>Which allergens are named most</h2>
+${table(['Allergen', 'Recalls since 2012', 'Past 12 months'], Object.keys(ALLERGENS).map((k) => [k, has(al, k), has(alYear, k)]).sort((a, b) => b[1] - a[1]).map(([k, a, b]) => [esc(k), n(a), n(b)]))}
+<p>One recall can name several allergens, so the rows add up to more than the ${n(al.length)} recalls counted. RecallBeagle counts these from the wording of each FDA record, so treat them as close estimates.</p>
+<h2>Sesame is the newest</h2>
+<p>Sesame became the ninth major allergen on January 1, 2023. RecallBeagle has ${n(sesameBefore)} recalls naming undeclared sesame from 2012 through 2022, and ${n(sesame.length - sesameBefore)} since. Before 2023, federal law didn't require labels to list it as a major allergen.</p>
+<h2>Report a problem</h2>
+<p>If you had a reaction to a food whose label didn't list the allergen, you can tell the FDA through the <a href="https://www.safetyreporting.hhs.gov/" rel="noopener">Safety Reporting Portal</a>. Keep the package: the FDA asks for the lot number, expiration date, barcode number and photos of the label.</p>
+<h2>Recent undeclared allergen recalls</h2>
+${foodLinks(alYear.filter(readable).slice(0, 10))}
+<p><a href="/food/">See all food recalls</a></p>
+${scope}
+${sources([FOOD_SRC.allergy, FOOD_SRC.recalls, FOOD_SRC.data])}`);
+
+    const codes = (r) => r.products.map((p) => p.codes || '').join(' ');
+    const share = (re) => pct(since.filter((r) => re.test(codes(r))).length, since.length);
+    const examples = [];
+    for (const r of food) {
+      const c = (r.products[0]?.codes || '').replace(/\s+/g, ' ').trim();
+      if (!readable(r) || c.length < 12 || c.length > 110 || !/\blot|best|use by|sell by/i.test(c) || examples.some((e) => e.r.firm === r.firm)) continue;
+      examples.push({ r, c });
+      if (examples.length === 6) break;
+    }
+    helpPage('/help/food-lot-codes/', 'How to match a food package to a recall', 'Where to look for the lot code, date and barcode on a food package, and how to compare them with a recall notice.', `
+<p>A food recall often covers only certain batches. The same product with a different code may not be part of it. To tell, compare three things on your package with the recall: the barcode, the date and the lot code.</p>
+<h2>1. Start with the barcode</h2>
+<p><a href="/scan/">Scan it with RecallBeagle</a> or type the number under the bars. The barcode identifies the product and size, but not the batch. A match means the product has been in a recall, so go on to the date and lot code. Many recall records list no barcode, so if nothing comes up, <a href="/search/">search by name</a> too.</p>
+<h2>2. Find the date</h2>
+<p>Look for "Best if used by", "Best by", "Use by", "Sell by" or "Exp". Copy the whole date, including any letters or numbers printed beside it.</p>
+<p>A date label is not a recall notice. The FDA says federal law doesn't require quality dates on packaged food, except infant formula, and that makers mostly use them to show when food is at its best quality.</p>
+<h2>3. Find the lot code</h2>
+<p>A lot code, also called a batch code, is a string of letters and numbers that marks when or where the food was packed. It is usually stamped or printed separately from the label design. Places to look:</p>
+<p>· <b>Cans:</b> the top or bottom<br>· <b>Jars and bottles:</b> the lid, the neck or the edge of the label<br>· <b>Bags and pouches:</b> near the top or bottom seal, or on the back<br>· <b>Boxes:</b> an end flap or the bottom, and the inner bag<br>· <b>Tubs and trays:</b> the lid, the rim or the underside</p>
+<p>It may have no "Lot" label, and it may run together with the date or a time. Canned low-acid foods, such as most canned vegetables and soups, must carry a visible code that identifies the plant, the product, and the year, day and period it was packed.</p>
+<h2>4. Compare it with the recall</h2>
+<p>Open the recall page and look for the lot codes and dates listed for your product. Watch for these:</p>
+<p>· <b>Ranges.</b> "Best by 03/01 through 03/15" includes every date in between.<br>· <b>"All lots."</b> Every package of that product is covered, whatever the code says.<br>· <b>Look-alikes.</b> 0 and O, 1 and I, and 8 and B are easy to mix up.<br>· <b>Date order.</b> Imported food may put the day before the month.</p>
+<h2>What recalls usually list</h2>
+<p>Of ${n(since.length)} FDA food recalls since 2012, ${share(/\blots?\b/i)} use the word "lot" in their codes and ${share(/best|use[- ]?by|sell[- ]?by|\bexp/i)} give a best-by, use-by, sell-by or expiration date. Some give both.</p>
+<h2>How codes look in recent recalls</h2>
+<ul class="plain">${examples.map(({ r, c }) => `<li><a href="${r.path}">${esc(r.title)}</a><span>${esc(c)}</span></li>`).join('')}</ul>
+<h2>If you can't read the code</h2>
+<p>Take a photo and zoom in, or contact the company with the photo. If you threw away the package and can't rule out a match, treat the food as if it is recalled. See <a href="/help/listeria-salmonella-e-coli/">what to do with recalled food</a>.</p>
+${scope}
+${sources([FOOD_SRC.recalls, FOOD_SRC.dates, FOOD_SRC.cans, FOOD_SRC.data])}
+<p class="muted">The places to look are general tips from RecallBeagle, not agency guidance.</p>`);
+
+    const GERMS = [['Listeria', /listeria|monocytogenes/i], ['Salmonella', /salmonella/i], ['E. coli', /\be\.? ?coli|escherichia/i]];
+    const germ = GERMS.map(([name, re]) => { const g = since.filter((r) => re.test(r.reason || '')); return { name, g, y: g.filter((r) => r.date > yearAgo).length, c1: g.filter((r) => r.cls === 'Class I').length }; });
+    const anyGerm = lastYear.filter((r) => GERMS.some(([, re]) => re.test(r.reason || '')));
+    helpPage('/help/listeria-salmonella-e-coli/', 'Listeria, salmonella and E. coli recalls', 'What to do with food recalled for Listeria, Salmonella or E. coli, how to clean up, and the symptoms the CDC lists.', `
+<p>These three germs were named in ${n(anyGerm.length)} of ${n(lastYear.length)} FDA food recalls (${pct(anyGerm.length, lastYear.length)}) from the past 12 months. Food can look and smell normal and still be part of one.</p>
+<h2>What to do with the food</h2>
+<p><b>1. Don't eat it or taste it.</b> <a href="/help/food-lot-codes/">Match the lot code and date</a> with the recall first.</p>
+<p><b>2. Follow the recall notice.</b> The FDA says recalled food can often be returned to the store for a full refund.</p>
+<p><b>3. If you throw it away, wrap it securely first.</b> Don't give it to anyone else, a food bank or a pet.</p>
+<p><b>4. Clean anything it touched.</b> The FDA's steps:</p>
+<p>· Wash the inside walls and shelves of the refrigerator, cutting boards, counters and utensils.<br>· Sanitize them with 1 tablespoon of chlorine bleach in 1 gallon of hot water.<br>· Dry them with a clean cloth or a new paper towel.<br>· Wash your hands with warm water and soap.</p>
+<p>Don't mix bleach with other cleaners.</p>
+<h2>Symptoms the CDC lists</h2>
+<p><b>Listeria.</b> Fever and flu-like symptoms, or headache, stiff neck, confusion, loss of balance or seizures. Serious illness usually starts within 2 weeks. It can also cause diarrhea and vomiting, usually within 24 hours. During pregnancy symptoms are often mild, but the infection can cause miscarriage, stillbirth or serious illness in a newborn.</p>
+<p><b>Salmonella.</b> Diarrhea, stomach cramps and sometimes fever, nausea, vomiting or headache. It usually starts 6 hours to 6 days after infection and lasts 4 to 7 days.</p>
+<p><b>E. coli.</b> Stomach cramps and diarrhea that may be bloody, sometimes with vomiting or a low fever. It can lead to hemolytic uremic syndrome (HUS), which is a medical emergency and is more likely in young children and older adults.</p>
+<h2>Who is at higher risk</h2>
+${table(['Germ', 'Higher risk of serious illness'], [['Listeria', 'Pregnant women, newborns, adults 65 and older, people with weakened immune systems'], ['Salmonella', 'Children under 5, adults 65 and older, people with weakened immune systems, adults 50 and older with conditions such as heart disease'], ['E. coli', 'Children under 5, adults 65 and older, people with weakened immune systems']]).replace('class="tbl"', 'class="tbl wrap"')}
+<h2>When to call a doctor</h2>
+<p><b>After eating food recalled for Listeria:</b> the CDC says to contact a health care provider if you have a fever or other symptoms, and to say what you ate. If you have no symptoms, it says most experts believe you don't need tests or treatment. If you are pregnant or at higher risk, you can always call and ask.</p>
+<p><b>For Salmonella or E. coli symptoms:</b> call if you have diarrhea or vomiting for more than 2 days, bloody stool or urine, a fever above 102°F, or signs of dehydration.</p>
+<p class="muted">This is general information, not medical advice. In an emergency, call 911.</p>
+<h2>How often these recalls happen</h2>
+${table(['Germ', 'Recalls since 2012', 'Class I', 'Past 12 months'], germ.map((g) => [esc(g.name), n(g.g.length), pct(g.c1, g.g.length), n(g.y)]))}
+<p>Class I is the FDA's most serious recall level. See <a href="/help/recall-classes/">what recall classes mean</a>. A recall may name more than one germ. A recall doesn't mean anyone got sick.</p>
+<h2>Recent recalls naming these germs</h2>
+${foodLinks(anyGerm.filter(readable).slice(0, 10))}
+<p><a href="/food/">See all food recalls</a></p>
+${scope}
+${sources([FOOD_SRC.recalls, FOOD_SRC.listeria, FOOD_SRC.listeriaRisk, FOOD_SRC.salmonella, FOOD_SRC.salmonellaRisk, FOOD_SRC.ecoli, FOOD_SRC.ecoliRisk, FOOD_SRC.data])}`);
   }
 
   // Monthly roundups: one page per calendar month that has recalls, last 12 months.
