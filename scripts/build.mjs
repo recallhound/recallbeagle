@@ -227,10 +227,15 @@ const GUIDES = [
   { url: '/help/undeclared-allergens/', title: 'Undeclared allergens in food recalls', sub: 'Which allergens come up most, and what to do', cats: ['food'] },
   { url: '/help/food-lot-codes/', title: 'How to match a food package to a recall', sub: 'Lot codes, dates and barcodes', cats: ['food'] },
   { url: '/help/listeria-salmonella-e-coli/', title: 'Listeria, salmonella and E. coli recalls', sub: 'What to do with the food, and symptoms to know', cats: ['food'] },
+  { url: '/help/check-medicine-recalls/', title: 'How to check your medicine for a recall', sub: 'Lot numbers, NDC numbers and what to ask the pharmacy', cats: ['medicine'] },
+  { url: '/help/why-medicines-are-recalled/', title: 'Why medicines get recalled', sub: 'The most common reasons in FDA records', cats: ['medicine'] },
+  { url: '/help/secondhand-baby-gear/', title: 'Check second-hand baby gear for recalls', sub: 'Cribs, sleepers, car seats and more', cats: ['baby-gear'] },
+  { url: '/help/lithium-ion-battery-recalls/', title: 'Lithium-ion battery recalls', sub: 'What to do, and why not to use the trash', cats: ['products'] },
+  { url: '/help/refund-repair-replace/', title: 'Refund, repair or replacement', sub: 'What a product recall offers, and how to claim it', cats: ['products', 'baby-gear'] },
   { url: '/help/recall-repair-delays/', title: "When a car recall can't be fixed yet", sub: 'Interim letters, the 60-day rule and getting money back', cats: ['cars'] },
   { url: '/help/most-recalled-car-parts/', title: 'Which car parts are recalled most', sub: 'Counts from every NHTSA vehicle recall since 2010', cats: ['cars'] },
 ];
-const HOME_GUIDES = ['recalled-product', 'check-car-recalls', 'do-not-drive', 'undeclared-allergens', 'food-lot-codes'].map((k) => GUIDES.find((g) => g.url === `/help/${k}/`));
+const HOME_GUIDES = ['recalled-product', 'check-car-recalls', 'food-lot-codes', 'check-medicine-recalls', 'secondhand-baby-gear'].map((k) => GUIDES.find((g) => g.url === `/help/${k}/`));
 const guideRow = (g) => `<li><a class="row" href="${g.url}"><span class="row-t"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></span></a></li>`;
 const guidesFor = (path) => GUIDES.filter((g) => !g.cats || g.cats.some((c) => path === `/${c}/`));
 const guideSection = (guides) => `<section class="sec"><div class="sec-h"><h2>Recall help</h2><a href="/help/">All guides</a></div><ul class="list one">${guides.map(guideRow).join('')}</ul></section>`;
@@ -1022,6 +1027,199 @@ ${foodLinks(anyGerm.filter(readable).slice(0, 10))}
 <p><a href="/food/">See all food recalls</a></p>
 ${scope}
 ${sources([FOOD_SRC.recalls, FOOD_SRC.listeria, FOOD_SRC.listeriaRisk, FOOD_SRC.salmonella, FOOD_SRC.salmonellaRisk, FOOD_SRC.ecoli, FOOD_SRC.ecoliRisk, FOOD_SRC.data])}`);
+  }
+
+  // ---- Medicine, baby gear and product guides. Agency and law facts were read on 2026-12-23 at the pages in MORE_SRC.
+  {
+    const MORE_SRC = {
+      ndc: ['FDA: National Drug Code Directory', 'https://www.fda.gov/drugs/drug-approvals-and-databases/national-drug-code-directory'],
+      ndcRule: ['21 CFR 207.33: What a National Drug Code is (Cornell LII)', 'https://www.law.cornell.edu/cfr/text/21/207.33'],
+      drug: ['FDA: Understanding drug recalls', SRC.fdaDrug],
+      drugList: ['FDA: Drug recalls', 'https://www.fda.gov/drugs/drug-safety-and-availability/drug-recalls'],
+      disposal: ['FDA: Disposal of unused medicines', 'https://www.fda.gov/drugs/safe-disposal-medicines/disposal-unused-medicines-what-you-should-know'],
+      cgmp: ['FDA: Facts about current good manufacturing practice', 'https://www.fda.gov/drugs/pharmaceutical-quality-resources/facts-about-current-good-manufacturing-practice-cgmp'],
+      nitro: ['FDA: Nitrosamine impurities in medications', 'https://www.fda.gov/drugs/drug-safety-and-availability/information-about-nitrosamine-impurities-medications'],
+      medwatch: ['FDA: MedWatch', 'https://www.fda.gov/safety/medwatch-fda-safety-information-and-adverse-event-reporting-program'],
+      drugData: ['openFDA: Drug enforcement reports', 'https://open.fda.gov/apis/drug/enforcement/'],
+      resale: ['CPSC: Resale and thrift stores information', 'https://www.cpsc.gov/Business--Manufacturing/Business-Education/ResaleThrift-Stores-Information-Center'],
+      sleep: ['CPSC: Safe sleep', 'https://www.cpsc.gov/SafeSleep'],
+      crib: ['16 CFR 1219.1: Crib standard, new and used cribs (Cornell LII)', 'https://www.law.cornell.edu/cfr/text/16/1219.1'],
+      cribGuide: ['CPSC: Full-size baby cribs', 'https://www.cpsc.gov/Business--Manufacturing/Business-Education/Business-Guidance/Full-Size-Baby-Cribs'],
+      incline: ['15 U.S.C. 2057d: Inclined sleepers (Cornell LII)', 'https://www.law.cornell.edu/uscode/text/15/2057d'],
+      bumper: ['15 U.S.C. 2057e: Crib bumpers (Cornell LII)', 'https://www.law.cornell.edu/uscode/text/15/2057e'],
+      sell: ['15 U.S.C. 2068: Selling recalled products (Cornell LII)', 'https://www.law.cornell.edu/uscode/text/15/2068'],
+      aap: ['American Academy of Pediatrics: Car seats, information for families', 'https://www.healthychildren.org/English/safety-prevention/on-the-go/Pages/Car-Safety-Seats-Information-for-Families.aspx'],
+      micro: ['CPSC: Micromobility information center', 'https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Micromobility-Information-Center'],
+      epa: ['EPA: Used lithium-ion batteries', 'https://www.epa.gov/recycle/used-lithium-ion-batteries'],
+      epaFaq: ['EPA: Lithium-ion battery questions', 'https://www.epa.gov/recycle/frequent-questions-lithium-ion-batteries'],
+      remedy: ['15 U.S.C. 2064: Refund, repair and replacement orders (Cornell LII)', 'https://www.law.cornell.edu/uscode/text/15/2064'],
+      cpsc: ['CPSC: Recalls', SRC.cpsc],
+      contact: ['CPSC: Contact information', 'https://www.cpsc.gov/About-CPSC/Contact-Information'],
+      nhtsa: ['NHTSA: Check for recalls', SRC.nhtsa],
+    };
+    const HOT = '<a href="tel:18006382772">800-638-2772</a> (TTY 800-638-8270), weekdays 8 a.m. to 5:30 p.m. Eastern';
+    const newest = (rs) => rs.filter((r) => r.date && r.date <= TODAY).sort((a, b) => b.date.localeCompare(a.date));
+    const ok = (r) => /^[A-Za-z]{2}[A-Za-z' ]/.test(r.title);
+    const links = (rs) => `<ul class="plain">${rs.map((r) => `<li><a href="${r.path}">${esc(r.title)}</a><span>${esc(r.reasonShort ? `${r.reasonShort} · ` : '')}${fmtDate(r.date)}</span></li>`).join('')}</ul>`;
+
+    const med = newest(fda.filter((r) => r.cats.includes('medicine') && r.date >= '2012-01-01'));
+    const medYear = med.filter((r) => r.date > yearAgo);
+    const pText = (r) => r.products.map((p) => `${p.name} ${p.detail || ''} ${p.codes || ''}`).join(' ');
+    const medShare = (re) => pct(med.filter((r) => re.test(pText(r))).length, med.length);
+    helpPage('/help/check-medicine-recalls/', 'How to check your medicine for a recall', 'How to compare the lot number and NDC on your medicine with a recall, and what to do if they match.', `
+<p>A medicine recall usually covers certain lots, not every bottle. To check yours, compare the name, strength, maker, NDC and lot number with the recall.</p>
+<p><b>Don't stop a prescription medicine before you talk to your pharmacist or doctor.</b> The FDA warns that stopping can sometimes do more harm than the problem behind the recall.</p>
+<h2>1. Search for the medicine</h2>
+<p><a href="/search/">Search by name</a>, or <a href="/scan/">scan the barcode</a> on an over-the-counter package. Many medicine recall records list no barcode, so search by name if a scan finds nothing.</p>
+<h2>2. Compare the NDC</h2>
+<p>The NDC (National Drug Code) is a 10 or 11-digit number in three parts, such as 12345-678-90. The parts identify the company, the product and the package size. Look for "NDC" on the box or label.</p>
+<p>The same NDC can be written with or without dashes, or with an extra zero. If it is close but not the same, ask your pharmacist. An NDC doesn't mean the FDA has approved a medicine.</p>
+<h2>3. Compare the lot number</h2>
+<p>The lot number identifies the batch. Look for "Lot" near the expiration date on the box, the bottle label, the blister pack or the crimped end of a tube. Of ${n(med.length)} FDA medicine recalls since 2012, ${medShare(/\blots?\b/i)} list a lot number and ${medShare(/\bexp/i)} an expiration date.</p>
+<h2>4. No lot number on a pharmacy bottle?</h2>
+<p>A bottle filled by a pharmacy may not show the maker's lot number. Call the pharmacy with the prescription number and the recall page open. Ask:</p>
+<p>· Is this the maker and NDC you gave me?<br>· Was my refill from a recalled lot?<br>· If you can't tell, what should I do?<br>· If it was, can you replace it?</p>
+<h2>If your medicine is part of a recall</h2>
+<p><b>Class I:</b> the FDA calls these urgent and says to follow the recalling company's instructions. Call your pharmacist or doctor right away about a replacement.</p>
+<p><b>Class II and III:</b> the FDA says you can generally keep taking the medicine unless the company says otherwise. Call your pharmacist or doctor with questions.</p>
+<p>The company may ask you to return the medicine to where you got it. The FDA says most retailers have return and refund policies for recalled medicines. See <a href="/help/recall-classes/">what recall classes mean</a>.</p>
+<h2>If you're told to throw it away</h2>
+<p>The FDA says a drug take-back location or prepaid mail-back envelope is best. If you can't use one, check the FDA's flush list. For medicines not on that list, mix them with something unappealing such as used coffee grounds or cat litter, seal them in a bag, put it in the trash, and scratch out your details on the label. Needles and syringes have separate instructions.</p>
+<h2>Report a problem</h2>
+<p>Tell the FDA about a side effect or quality problem through <a href="${MORE_SRC.medwatch[1]}" rel="noopener">MedWatch</a>. In an emergency, call 911.</p>
+<p class="muted">This is general information, not medical advice. Tips on where to look for a lot number and what to ask are from RecallBeagle, not the FDA.</p>
+<h2>Recent medicine recalls</h2>
+${links(medYear.filter(ok).slice(0, 8))}
+<p><a href="/medicine/">See all medicine recalls</a></p>
+${sources([MORE_SRC.drug, MORE_SRC.ndc, MORE_SRC.ndcRule, MORE_SRC.disposal, MORE_SRC.medwatch, MORE_SRC.drugData])}`);
+
+    const WHY = [
+      ['Quality rules not followed (CGMP)', /c?gmp deviat|lack of processing controls|manufacturing practice/i],
+      ['May not be sterile', /steril(?!e products)/i],
+      ['Impurities or breakdown', /impurit|degradation|nitrosamine|ndma|chemical contamination|cross[- ]contamination/i],
+      ['Label or packaging errors', /label|mix-?up|missing (?:insert|leaflet)/i],
+      ["Doesn't dissolve as it should", /dissolution/i],
+      ['Too weak or too strong', /sub-?potent|super-?potent|potency|content uniformity|\bassay\b/i],
+      ['Particles or foreign material', /particulate|foreign (?:substance|tablet|capsule|matter|object)|\bglass\b|\bmetal\b/i],
+      ['Sold without FDA approval', /without (?:an )?approved|unapproved|undeclared (?:sildenafil|tadalafil|sibutramine)/i],
+      ['Container or delivery device', /defective (?:container|delivery)|\bleak|\bclosure/i],
+      ['Germs in a non-sterile product', /microbial contamination|burkholderia|bacteria/i],
+    ];
+    // Each recall is counted once, under the reason its record names first.
+    const why = (r) => { let best = null; for (const [k, re] of WHY) { const i = (r.reason || '').search(re); if (i >= 0 && (!best || i < best[1])) best = [k, i]; } return best ? best[0] : 'Other reasons'; };
+    const whyCount = (rs) => rs.reduce((m, r) => m.set(why(r), (m.get(why(r)) || 0) + 1), new Map());
+    const wAll = whyCount(med); const wYear = whyCount(medYear);
+    const rows = [...wAll.entries()].sort((a, b) => (a[0] === 'Other reasons') - (b[0] === 'Other reasons') || b[1] - a[1]);
+    const cls = (c) => medYear.filter((r) => r.cls === c).length;
+    helpPage('/help/why-medicines-are-recalled/', 'Why medicines get recalled', `The most common reasons in ${n(med.length)} FDA medicine recalls since 2012, and what each one means.`, `
+<p>RecallBeagle grouped ${n(med.length)} FDA medicine recalls since 2012 by the reason each record gives first. The FDA describes a drug recall as a voluntary action by a company to remove a defective medicine from the market or warn about a possible risk.</p>
+${table(['Reason', 'Since 2012', 'Share', 'Past 12 months'], rows.map(([k, c]) => [esc(k), n(c), pct(c, med.length), n(wYear.get(k) || 0)]))}
+<p class="muted">Grouped from the wording of each record, so treat these as close estimates. One record can cover many products.</p>
+<h2>What the reasons mean</h2>
+<p><b>Quality rules not followed (CGMP).</b> CGMP stands for current good manufacturing practice, the FDA's rules for how medicines are made and tested. The FDA says breaking them doesn't necessarily mean something is wrong with the medicine itself.</p>
+<p><b>May not be sterile.</b> Injections, eye drops and similar products must be free of germs. "Lack of assurance of sterility" means the company couldn't be sure, not that germs were found.</p>
+<p><b>Impurities or breakdown.</b> Tests found too much of an unwanted substance. One group is nitrosamines, which are also common in water and foods. The FDA says they may raise the risk of cancer if people are exposed to more than the acceptable level over a long time, and that patients shouldn't stop their medicine without talking to a health care professional.</p>
+<p><b>Label or packaging errors.</b> The label, leaflet or package had wrong or missing information, or held the wrong product.</p>
+<p><b>Doesn't dissolve as it should.</b> A tablet or capsule failed a test of how it releases its medicine.</p>
+<p><b>Too weak or too strong.</b> The amount of active ingredient was, or could be, outside its limits. Records call this subpotent or superpotent.</p>
+<p><b>Particles or foreign material.</b> Something that doesn't belong was found, such as a particle in an injection or a different tablet in the bottle.</p>
+<p><b>Sold without FDA approval.</b> The product was sold without the approval it needed. Some records name a drug that wasn't on the label.</p>
+<h2>How serious are they?</h2>
+<p>The FDA gives each recall a class. Of ${n(medYear.length)} medicine recalls in the past 12 months, ${n(cls('Class I'))} were Class I (the most serious), ${n(cls('Class II'))} Class II and ${n(cls('Class III'))} Class III.${cls('Not Yet Classified') ? ' The rest had no class yet.' : ''} The same reason can fall in different classes, so check the class on the recall page. See <a href="/help/recall-classes/">what recall classes mean</a>.</p>
+<h2>If your medicine is on the list</h2>
+<p>Don't stop a prescription medicine on your own. <a href="/help/check-medicine-recalls/">Check the lot number</a>, then ask your pharmacist or doctor.</p>
+<p class="muted">This is general information, not medical advice.</p>
+<p><a href="/medicine/">See all medicine recalls</a></p>
+${sources([MORE_SRC.drug, MORE_SRC.drugList, MORE_SRC.cgmp, MORE_SRC.nitro, MORE_SRC.drugData])}`);
+
+    const cp = newest(all.filter((r) => r.source === 'CPSC'));
+    const cpYear = cp.filter((r) => r.date > yearAgo);
+    const cpText = (r) => [r.title, r.headline, r.description, r.reason, r.whatToDo].join(' ');
+    const baby = newest(all.filter((r) => r.cats.includes('baby') && r.source !== 'FDA'));
+    const tenAgo = `${Number(TODAY.slice(0, 4)) - 10}${TODAY.slice(4)}`;
+    const dropSide = cp.filter((r) => /drop[- ]side/i.test(cpText(r))).length;
+    helpPage('/help/secondhand-baby-gear/', 'Check second-hand baby gear for recalls', 'What to check before you buy, borrow or accept a used crib, sleeper, car seat or stroller, and what federal law bans.', `
+<p>Recalls don't expire, and used baby gear can be older than the news about it. RecallBeagle lists ${n(baby.length)} recalls of baby gear and children's items from CPSC and NHTSA. ${n(baby.filter((r) => r.date < tenAgo).length)} of them are more than 10 years old.</p>
+<h2>Before you use it</h2>
+<p><b>1. Find the label.</b> Look for the maker, the model name or number, and the date it was made. It may be under the seat, on the frame or beneath the mattress. No label means you can't check it properly.</p>
+<p><b>2. Search for a recall.</b> <a href="/search/">Search the brand and model</a>, or <a href="/baby-gear/">browse baby gear recalls</a>. Then compare the model number and dates.</p>
+<p><b>3. Check for the repair.</b> Some recalls are fixed with a free part. Ask the seller whether it was fitted, or contact the company.</p>
+<p><b>4. Look it over.</b> CPSC advises against selling nursery furniture that is broken or wobbly, or infant products with missing parts, even when they haven't been recalled.</p>
+<h2>Items to avoid</h2>
+<p><b>Cribs that don't meet the 2011 standard.</b> Since June 28, 2011, any crib sold or resold, new or used, has had to meet a federal safety standard. An older crib may not. RecallBeagle has ${n(dropSide)} CPSC recalls that mention drop-side cribs.</p>
+<p><b>Inclined sleepers.</b> Federal law bans sleep products for babies up to 1 year old with a surface tilted more than 10 degrees, whenever they were made.</p>
+<p><b>Padded crib bumpers.</b> These are banned too, whenever they were made. Non-padded mesh liners are not covered by the ban.</p>
+<p>For sleep, CPSC says to lay a baby on their back in a crib or similar product with only a fitted sheet: no pillows, blankets or bumpers.</p>
+<h2>Used car seats</h2>
+<p>The American Academy of Pediatrics advises against a used car seat unless you know its history. It says not to use one that:</p>
+<p>· was in a moderate or severe crash<br>· is past its expiration date<br>· has no label with the date made and model number<br>· has no instructions<br>· has cracks or missing parts<br>· was recalled, unless you know it has been fixed</p>
+<p>Car seat recalls come from NHTSA. <a href="${SRC.nhtsa}" rel="noopener">Search by brand and model</a> or call ${HOTLINE}.</p>
+<h2>Selling or giving it away</h2>
+<p>Federal law generally makes it illegal to sell a recalled product. CPSC says its rules apply to anyone who sells consumer products, including at thrift stores and yard sales. If yours was recalled, follow the recall instead of passing it on.</p>
+<h2>After you bring it home</h2>
+<p>Makers of cribs, strollers and similar products must offer registration, by card or online. Register it in your name so the company can reach you about a recall. You can also save it in <a href="/my-stuff/">My stuff</a>.</p>
+<p>Questions? CPSC's hotline is ${HOT}.</p>
+<h2>Newest baby gear recalls</h2>
+${links(baby.slice(0, 10))}
+<p><a href="/baby-gear/">See all baby gear recalls</a></p>
+${sources([MORE_SRC.resale, MORE_SRC.sleep, MORE_SRC.crib, MORE_SRC.cribGuide, MORE_SRC.incline, MORE_SRC.bumper, MORE_SRC.sell, MORE_SRC.aap, MORE_SRC.nhtsa, MORE_SRC.cpsc])}`);
+
+    const li = cp.filter((r) => r.date >= '2012-01-01' && /lithium[- ]ion|li-ion/i.test(cpText(r)) && !/ingest/i.test(r.reasonShort || '') && /fire|burn|overheat|explo|ignit/i.test(`${r.headline} ${r.reasonShort} ${r.reason}`));
+    helpPage('/help/lithium-ion-battery-recalls/', 'Lithium-ion battery recalls', 'What to do with a recalled lithium-ion battery or device, why it should not go in the trash or a store drop box, and warning signs.', `
+<p>Lithium-ion batteries power phones, power banks, e-bikes, tools and toys. RecallBeagle has ${n(li.length)} CPSC recalls since 2012 that mention them and list a fire, burn or overheating hazard, including ${n(li.filter((r) => r.date > yearAgo).length)} in the past 12 months.</p>
+<h2>If your battery or device is recalled</h2>
+<p><b>1. Stop using and charging it.</b> Unplug it.</p>
+<p><b>2. Open the recall page and follow "What to do".</b> Many companies ask for a photo of the product marked "Recalled" before they send a refund or replacement. Don't get rid of it until you have what they need.</p>
+<p><b>3. Keep it away from anything that can burn</b> until you can dispose of it.</p>
+<h2>Don't put it in the trash or a store battery box</h2>
+<p>CPSC recall notices say not to put a recalled lithium-ion battery or device in:</p>
+<p>· the trash<br>· curbside recycling<br>· the used-battery boxes at retail and home improvement stores</p>
+<p>CPSC says recalled lithium-ion batteries need different handling because they carry a greater risk of fire.</p>
+<h2>How to dispose of it</h2>
+<p><b>1. Call your local household hazardous waste center first.</b> Ask whether it accepts <b>recalled</b> lithium-ion batteries. CPSC says it may, so don't assume.</p>
+<p><b>2. If it doesn't,</b> CPSC says to ask your city or county what to do.</p>
+<p><b>3. Before you move it,</b> the EPA says to cover the battery's terminals with non-conductive tape, or put each battery in its own plastic bag.</p>
+<h2>If it is swollen or damaged</h2>
+<p>The EPA says swelling is a sign of damage and a fire hazard. Don't charge it. Put it somewhere away from anything flammable, such as in a bucket of sand or cat litter, and contact the maker, the store or your local waste program. If a fire has started or seems about to, get away from it and call 911.</p>
+<h2>Charging tips from CPSC</h2>
+<p>CPSC gives this advice for e-bikes, scooters and similar devices:</p>
+<p>· Stay nearby while it charges, and don't charge it while you sleep.<br>· Use only the charger that came with it or one the maker recommends.<br>· Don't use modified or rebuilt battery packs.</p>
+<h2>Batteries that aren't recalled</h2>
+<p>The EPA says no lithium-ion battery should go in household trash or recycling bins. Take it to a battery recycling or household hazardous waste collection point.</p>
+<h2>Newest of these recalls</h2>
+${links(li.slice(0, 12))}
+${sources([MORE_SRC.cpsc, MORE_SRC.micro, MORE_SRC.epa, MORE_SRC.epaFaq])}`);
+
+    const rem = cp.filter((r) => r.date >= '2016-01-01' && r.whatToDo);
+    const remY = rem.filter((r) => r.date > yearAgo);
+    const REM = [['Refund', /refund/i], ['Replacement', /replace/i], ['Repair', /repair/i]];
+    helpPage('/help/refund-repair-replace/', 'Refund, repair or replacement', 'What a consumer product recall can offer, who decides, and how to claim it.', `
+<p>A consumer product recall tells you how the company will put things right. It is usually a refund, a replacement or a repair. The recall page's <b>What to do</b> section says which one applies.</p>
+<h2>How often each is offered</h2>
+${table(['Remedy mentioned', 'Since 2016', 'Share', 'Past 12 months'], REM.map(([k, re]) => { const c = rem.filter((r) => re.test(r.whatToDo)).length; const cy = remY.filter((r) => re.test(r.whatToDo)).length; return [k, n(c), pct(c, rem.length), `${n(cy)} (${pct(cy, remY.length)})`]; }))}
+<p class="muted">From the wording of ${n(rem.length)} CPSC recalls. Some mention more than one remedy, so the shares don't add up to 100%.</p>
+<h2>What each one means</h2>
+<p><b>Refund.</b> You get money back. CPSC says this can be a full or partial refund, or a gift card. Some notices let you choose between cash and store credit.</p>
+<p><b>Replacement.</b> You get a new product, or a new part to swap in.</p>
+<p><b>Repair.</b> The company fixes it, or sends a free kit so you can.</p>
+<p>Many recalls also ask you to destroy or throw away the product.</p>
+<h2>How to claim</h2>
+<p><b>1. Stop using the product</b> if the recall says to.</p>
+<p><b>2. Match the model, date code or serial number</b> with the recall page.</p>
+<p><b>3. Contact the company using the details in the recall notice.</b> Avoid numbers from ads or unexpected messages. A real recall can be found on <a href="${SRC.cpsc}" rel="noopener">CPSC's site</a>.</p>
+<p><b>4. Don't throw it out yet.</b> You may need to send a photo of the product marked "Recalled", cut a cord or return a part first.</p>
+<p><b>5. Keep a record.</b> Save photos, emails and any claim number. A receipt helps, but read the notice, because many don't ask for one.</p>
+<h2>What the law says</h2>
+<p>When CPSC orders a company to act, federal law allows three remedies: repair, replacement or a refund of the purchase price. Under such an order:</p>
+<p>· The company can't charge you for the remedy.<br>· It must pay back reasonable and foreseeable costs you had in using the remedy.<br>· It may lower a refund for use if you had the product for a year or more.</p>
+<p>CPSC decides which remedies serve the public, so you may not get to pick. In other recalls, the notice sets the terms.</p>
+<h2>If the company doesn't respond</h2>
+<p>Call CPSC's hotline at ${HOT}. You can also report the problem at <a href="${SRC.cpscReport}" rel="noopener">SaferProducts.gov</a>.</p>
+<h2>Cars, food and medicine work differently</h2>
+<p>Car recalls are repaired free at a dealer: see <a href="/help/check-car-recalls/">how to check your car</a>. For food and medicine, see <a href="/help/recalled-product/">what to do if you own a recalled product</a>.</p>
+<p class="muted">This is general information, not legal advice.</p>
+<p><a href="/products/">See all consumer product recalls</a></p>
+${sources([MORE_SRC.cpsc, MORE_SRC.remedy, MORE_SRC.contact, ['SaferProducts.gov: Report an unsafe product', SRC.cpscReport]])}`);
   }
 
   // Monthly roundups: one page per calendar month that has recalls, last 12 months.
